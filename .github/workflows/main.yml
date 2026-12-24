@@ -1,5 +1,4 @@
-
-name: Build Aniket AI APK
+name: Build ANIKET AI 3.0 APK
 
 on:
   push:
@@ -42,16 +41,32 @@ jobs:
         run: |
           mkdir -p android-project
           unzip -q AniketAI-source.zip -d android-project
+          test -f android-project/settings.gradle.kts || {
+            echo "Source ZIP must contain settings.gradle.kts at its root."
+            exit 1
+          }
+
+      - name: Configure Firebase and backend URL
+        working-directory: android-project/android/app
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "Missing GitHub Actions secret GOOGLE_SERVICES_JSON. Add the Firebase google-services.json contents first."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
 
       - name: Build Release APK
-        run: |
-          cd android-project
-          gradle assembleRelease --no-daemon
+        working-directory: android-project/android
+        env:
+          ANIKET_BACKEND_URL: https://aniket-al-2-0-3.onrender.com/
+        run: gradle assembleRelease --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AniketAI-APK
-          path: android-project/app/build/outputs/apk/release/*.apk
+          name: ANIKET-AI-3.0-APK
+          path: android-project/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
