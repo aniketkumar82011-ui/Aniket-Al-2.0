@@ -1,64 +1,59 @@
-name: Build ANIKET AI 3.0 APK
+name: Build ANIKET AI APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check Source ZIP
+      - name: Verify source archive
         run: |
           test -f AniketAI-source.zip || {
-            echo "AniketAI-source.zip not found!"
+            echo "AniketAI-source.zip not found"
             exit 1
           }
 
-      - name: Setup Java 17
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android Project
+      - name: Extract Android project
         run: |
           mkdir -p android-project
           unzip -q AniketAI-source.zip -d android-project
-          test -f android-project/settings.gradle.kts || {
-            echo "Source ZIP must contain settings.gradle.kts at its root."
-            exit 1
-          }
+          test -f android-project/settings.gradle.kts
+          test -f android-project/app/build.gradle.kts
 
-      - name: Configure Firebase and backend URL
-        working-directory: android-project/android/app
+      - name: Configure Firebase
+        working-directory: android-project/app
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ -z "$GOOGLE_SERVICES_JSON" ]; then
-            echo "Missing GitHub Actions secret GOOGLE_SERVICES_JSON. Add the Firebase google-services.json contents first."
+            echo "Missing repository secret GOOGLE_SERVICES_JSON"
             exit 1
           fi
           printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
 
-      - name: Build Release APK
-        working-directory: android-project/android
+      - name: Build release APK
+        working-directory: android-project
         env:
           ANIKET_BACKEND_URL: https://aniket-al-2-0-3.onrender.com/
         run: gradle assembleRelease --no-daemon
@@ -66,7 +61,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ANIKET-AI-3.0-APK
-          path: android-project/android/app/build/outputs/apk/release/*.apk
+          name: ANIKET-AI-release-APK
+          path: android-project/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
